@@ -49,9 +49,10 @@ STATUS_CMD = "curl -s --noproxy '*' --max-time 8 http://127.0.0.1:40210/status"
 PROFIT_CMD = "curl -s --noproxy '*' --max-time 8 http://127.0.0.1:40210/profit"
 
 # Shell-injection guard for control arguments (coin / key / value).
-_SAFE_ARG_RE = re.compile(r"^[A-Za-z0-9._=-]+$")
+# Used with fullmatch() so a trailing newline cannot slip past "$".
+_SAFE_ARG_RE = re.compile(r"[A-Za-z0-9._=-]+")
 
-_lock = threading.Lock()
+_lock = threading.RLock()
 _settings_cache: Optional[dict] = None
 _settings_cache_path: Optional[Path] = None
 _settings_generation = 0
@@ -113,7 +114,7 @@ def redact_token(text, token) -> str:
 def validate_control_arg(value, what="value") -> str:
     """Reject control arguments that could break out of the exec command."""
     text = str(value or "")
-    if not _SAFE_ARG_RE.match(text):
+    if not _SAFE_ARG_RE.fullmatch(text):
         raise ValueError(
             "%s must match [A-Za-z0-9._=-]+ (got %r)" % (what, text[:40]))
     return text
@@ -154,12 +155,14 @@ def default_settings() -> dict:
     }
 
 
-def load_settings() -> dict:
+def _load_settings_unlocked() -> dict:
+    """Cache/file load assuming _lock is held. The whole read and the
+    cache publish happen under the lock, so a concurrent save cannot be
+    overwritten in the cache by an older read."""
     global _settings_cache, _settings_cache_path
     path = settings_path()
-    with _lock:
-        if _settings_cache is not None and _settings_cache_path == path:
-            return dict(_settings_cache)
+    if _settings_cache is not None and _settings_cache_path == path:
+        return dict(_settings_cache)
     data = default_settings()
     try:
         raw = json.loads(path.read_text())
@@ -172,58 +175,64 @@ def load_settings() -> dict:
     env_token = os.environ.get("HIVESWITCH_API_TOKEN", "").strip()
     if env_token:
         data["api_token"] = env_token
+    _settings_cache = dict(data)
+    _settings_cache_path = path
+    return dict(data)
+
+
+def load_settings() -> dict:
     with _lock:
-        _settings_cache = dict(data)
-        _settings_cache_path = path
-    return data
+        return _load_settings_unlocked()
 
 
 def save_settings(values: dict) -> dict:
     """Merge + persist settings. An empty api_token keeps the stored one;
-    the literal string "__clear__" removes it."""
+    the literal string "__clear__" removes it. The full read/merge/write/
+    cache-publish sequence runs under _lock, so concurrent saves cannot
+    merge from the same stale snapshot and lose one caller's changes."""
     global _settings_cache, _settings_cache_path, _settings_generation
-    current = load_settings()
-    for key in ("api_base", "poll_seconds", "allow_control"):
-        if key in values and values[key] is not None:
-            current[key] = values[key]
-    if "api_token" in values and values["api_token"] is not None:
-        token = str(values["api_token"])
-        if token == "__clear__":
-            current["api_token"] = ""
-        elif token.strip():
-            current["api_token"] = token.strip()
-    current["api_base"] = validate_api_base(current.get("api_base"))
-    try:
-        current["poll_seconds"] = max(5, min(600, int(current.get("poll_seconds") or 30)))
-    except Exception:
-        current["poll_seconds"] = 30
-    current["allow_control"] = bool(current.get("allow_control"))
-    path = settings_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    os.chmod(path.parent, 0o700)
-    payload = json.dumps(current, indent=2)
-    # mkstemp creates the temp file 0600 in the same directory; write it,
-    # then atomically replace. Permission failures raise to the caller.
-    import tempfile
-
-    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=".settings.json.", suffix=".tmp")
-    tmp_path = Path(tmp_name)
-    try:
-        with os.fdopen(fd, "w") as fh:
-            fh.write(payload)
-        os.replace(tmp_path, path)
-        os.chmod(path, 0o600)
-    except BaseException:
-        try:
-            os.unlink(tmp_path)
-        except OSError:
-            pass
-        raise
     with _lock:
+        current = _load_settings_unlocked()
+        for key in ("api_base", "poll_seconds", "allow_control"):
+            if key in values and values[key] is not None:
+                current[key] = values[key]
+        if "api_token" in values and values["api_token"] is not None:
+            token = str(values["api_token"])
+            if token == "__clear__":
+                current["api_token"] = ""
+            elif token.strip():
+                current["api_token"] = token.strip()
+        current["api_base"] = validate_api_base(current.get("api_base"))
+        try:
+            current["poll_seconds"] = max(5, min(600, int(current.get("poll_seconds") or 30)))
+        except Exception:
+            current["poll_seconds"] = 30
+        current["allow_control"] = bool(current.get("allow_control"))
+        path = settings_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        os.chmod(path.parent, 0o700)
+        payload = json.dumps(current, indent=2)
+        # mkstemp creates the temp file 0600 in the same directory; write it,
+        # then atomically replace. Permission failures raise to the caller.
+        import tempfile
+
+        fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=".settings.json.", suffix=".tmp")
+        tmp_path = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "w") as fh:
+                fh.write(payload)
+            os.replace(tmp_path, path)
+            os.chmod(path, 0o600)
+        except BaseException:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
         _settings_cache = dict(current)
         _settings_cache_path = path
         _settings_generation += 1
-    return current
+        return current
 
 
 def public_settings(settings: Optional[dict] = None) -> dict:
@@ -337,7 +346,10 @@ class HiveClient:
 
     # -- exec / control -------------------------------------------------
     def _require_control(self) -> None:
-        if not self.settings.get("allow_control"):
+        # Re-check the CURRENT policy at the exec boundary, not the
+        # construction-time snapshot: a retained client must stop being
+        # able to exec as soon as control is turned off.
+        if not load_settings().get("allow_control"):
             raise HiveError(
                 "control is disabled — enable 'Allow control actions' "
                 "in the HiveSwitch plugin Settings first")
@@ -434,33 +446,59 @@ def _unwrap(payload):
 # Detection + switcher fetching/shaping
 # --------------------------------------------------------------------------
 
-def _collect_strings(value, out):
-    if isinstance(value, str):
-        out.append(value)
-    elif isinstance(value, dict):
-        for v in value.values():
-            _collect_strings(v, out)
+_TOP_MINER_KEYS = ("miner", "miner_name", "miner_alt", "custom_miner",
+                   "custom_miner_name", "custom_miner_alt", "flight_sheet_name",
+                   "flight_sheet_label", "fs_name")
+_FS_IDENTITY_KEYS = ("name", "label", "title")
+_FS_ITEM_KEYS = ("miner", "miner_alt", "name")
+_MINER_ENTRY_KEYS = ("miner", "miner_name", "miner_alt", "name")
+
+
+def _collect_identity_scalars(container, keys, out):
+    if isinstance(container, dict):
+        for key in keys:
+            value = container.get(key)
+            if isinstance(value, str):
+                out.append(value)
+
+
+def _collect_miner_entry_strings(value, out):
+    """Collect miner identity scalars from miners_summary/miners_stats
+    entries, which may be a dict, a list of dicts, or a dict grouping
+    lists of entry dicts under keys such as "hashrates". Only the
+    identity keys of those entries are read; nested free text inside
+    an entry is ignored."""
+    if isinstance(value, dict):
+        _collect_identity_scalars(value, _MINER_ENTRY_KEYS, out)
+        for item in value.values():
+            if isinstance(item, (list, tuple)):
+                for entry in item:
+                    _collect_identity_scalars(entry, _MINER_ENTRY_KEYS, out)
     elif isinstance(value, (list, tuple)):
-        for v in value:
-            _collect_strings(v, out)
+        for entry in value:
+            _collect_identity_scalars(entry, _MINER_ENTRY_KEYS, out)
 
 
 def _miner_hint_strings(worker) -> list:
-    """Every plausible miner/flight-sheet string Hive may report for a
-    worker: top-level miner fields, custom-miner fields, miner_config,
-    the flight sheet (name + items), and the miners_summary/miners_stats
-    per-miner entries. Probed defensively because Hive has used several
-    field names across API versions."""
+    """Identified miner/flight-sheet identity strings only: top-level
+    miner fields, the flight sheet's name/label/title and its items'
+    miner fields, and per-miner entries in miners_summary/miners_stats.
+    Generic stats, miner_config free text, pool URLs, and any other
+    nested text are deliberately NOT scanned, so an unrelated mention
+    of "hiveswitch" there cannot falsely detect a rig."""
     if not isinstance(worker, dict):
         return []
     out = []
-    for key in ("miner", "miner_name", "miner_alt", "custom_miner",
-                "custom_miner_name", "custom_miner_alt", "flight_sheet_name",
-                "flight_sheet_label", "fs_name"):
-        _collect_strings(worker.get(key), out)
-    for key in ("miner_config", "flight_sheet", "miners_summary",
-                "miners_stats", "stats"):
-        _collect_strings(worker.get(key), out)
+    _collect_identity_scalars(worker, _TOP_MINER_KEYS, out)
+    flight_sheet = worker.get("flight_sheet")
+    if isinstance(flight_sheet, dict):
+        _collect_identity_scalars(flight_sheet, _FS_IDENTITY_KEYS, out)
+        items = flight_sheet.get("items")
+        if isinstance(items, (list, tuple)):
+            for item in items:
+                _collect_identity_scalars(item, _FS_ITEM_KEYS, out)
+    for key in ("miners_summary", "miners_stats"):
+        _collect_miner_entry_strings(worker.get(key), out)
     return out
 
 

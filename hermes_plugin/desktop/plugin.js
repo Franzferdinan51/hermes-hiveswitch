@@ -104,6 +104,14 @@ function lastDecisionLine(rig) {
   return null
 }
 
+function updatedLabel(date) {
+  try {
+    return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+  } catch (_) {
+    return date.toLocaleTimeString()
+  }
+}
+
 function firstPoolUrl(rig) {
   const pool = rig && rig.active_pool
   if (!pool) return null
@@ -337,6 +345,7 @@ function HiveSwitchPage() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [updatedAt, setUpdatedAt] = useState(null)
+  const [stale, setStale] = useState(false)
   const [settings, setSettings] = useState(null)
   const [tokenInput, setTokenInput] = useState('')
   const [showToken, setShowToken] = useState(false)
@@ -358,6 +367,8 @@ function HiveSwitchPage() {
         setSummary(null)
         setRigs([])
         setError('')
+        setStale(false)
+        setUpdatedAt(null)
         return
       }
       const f = await rest(`/fleet${fresh ? '?fresh=1' : ''}`)
@@ -365,10 +376,14 @@ function HiveSwitchPage() {
       setSummary(f.summary || null)
       setRigs(f.rigs || [])
       setUpdatedAt(new Date())
+      setStale(false)
       setError('')
     } catch (e) {
       if (!isLatest()) return
       setError(friendlyError(e))
+      // Any fleet already on screen is now old: keep showing it, but
+      // mark it stale and keep its real updatedAt timestamp.
+      setStale(true)
     } finally {
       if (isLatest()) setLoading(false)
     }
@@ -446,7 +461,13 @@ function HiveSwitchPage() {
       ),
       jsx('span', { className: 'flex-1' }),
       updatedAt
-        ? jsx('span', { className: 'text-xs opacity-50', title: updatedAt.toLocaleString(), children: 'Updated just now' })
+        ? jsx('span', {
+            className: stale ? 'text-xs text-amber-300' : 'text-xs opacity-50',
+            title: updatedAt.toLocaleString(),
+            children: stale
+              ? `Updated ${updatedLabel(updatedAt)} \u2014 stale`
+              : `Updated ${updatedLabel(updatedAt)}`
+          })
         : null,
       jsx('button', {
         type: 'button', className: btnCls, disabled: refreshing || loading,

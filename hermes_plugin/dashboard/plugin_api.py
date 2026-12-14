@@ -53,15 +53,22 @@ def _gen():
 
 
 def _cache_get(name: str):
-    name = f"{_gen()}:{name}"
+    generation = _gen()
+    key = f"{generation}:{name}"
     with _cache_lock:
-        hit = _cache.get(name)
+        hit = _cache.get(key)
     if hit is None:
+        return None
+    # Recheck the generation before returning: if settings changed
+    # mid-request, this hit belongs to the previous generation.
+    if _gen() != generation:
         return None
     ts, data = hit
     settings = _client_mod.load_settings()
     ttl = settings.get("poll_seconds") or 30
     if time.monotonic() - ts > float(ttl):
+        return None
+    if _gen() != generation:
         return None
     return data
 

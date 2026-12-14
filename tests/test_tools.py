@@ -150,13 +150,19 @@ class ReadToolTests(ToolsBase):
         self.assertIn("HiveSwitch plugin Settings", out)
 
 
-class ClientControlCommandTests(unittest.TestCase):
-    """The real HiveClient.control builds the exact hs CLI via exec."""
+class ClientControlCommandTests(ToolsBase):
+    """The real HiveClient.control builds the exact hs CLI via exec.
+    Inherits ToolsBase for a temp HERMES_HOME: the exec-time gate reads
+    current settings, so _client persists allow_control via save_settings."""
+
+    def setUp(self):
+        super().setUp()
+        client.HiveClient = self._real_client_cls
 
     def _client(self, allow):
-        settings = client.default_settings()
-        settings["api_token"] = "test-token-1234"
-        settings["allow_control"] = allow
+        client.save_settings({"api_token": "test-token-1234",
+                              "allow_control": allow})
+        settings = client.load_settings()
         return client.HiveClient(settings=settings, opener=CaptureOpener())
 
     def test_switch_builds_hs_switch_exec(self):

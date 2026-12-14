@@ -187,6 +187,28 @@ class DetectionTests(BaseCase):
         self.assertFalse(client.is_hiveswitch_worker({}))
         self.assertFalse(client.is_hiveswitch_worker(None))
 
+    def test_negative_unrelated_nested_text_mentioning_hiveswitch(self):
+        # A plain SRBMiner rig whose stats/config free text mentions
+        # hiveswitch must NOT be detected (P2-3 regression).
+        worker = {
+            "id": 15, "farm_id": 1, "name": "test-rig-5",
+            "miner": "srbminer",
+            "custom_miner_name": "SRBMiner-Multi",
+            "custom_miner": "custom",
+            "miner_config": {"note": "not hiveswitch, just a pool note",
+                             "args": ["--pool", "hiveswitch.example:1234"]},
+            "stats": {"online": True, "note": "hiveswitch mentioned here"},
+            "flight_sheet": {"id": 7, "name": "plain-sheet",
+                             "items": [{"coin": "NEB", "miner": "srbminer",
+                                        "miner_alt": "SRBMiner-Multi",
+                                        "pool": "hiveswitch.example:1234",
+                                        "comment": "hiveswitch"}]},
+            "miners_summary": [{"miner": "srbminer", "note": "hiveswitch"}],
+            "miners_stats": {"hashrates": [{"miner_name": "SRBMiner-Multi",
+                                            "extra": "hiveswitch"}]},
+        }
+        self.assertFalse(client.is_hiveswitch_worker(worker))
+
 
 class ShapingTests(BaseCase):
     def test_mining_rig_exact_fields(self):
@@ -349,6 +371,32 @@ class ApiBaseLockTests(BaseCase):
         # credentials/query still rejected even with opt-in
         with self.assertRaises(ValueError):
             client.validate_api_base("https://u:p@staging.example.com/api")
+
+
+class ControlArgAndStaleGateTests(BaseCase):
+    def test_validate_control_arg_rejects_trailing_newline(self):
+        with self.assertRaises(ValueError):
+            client.validate_control_arg("NEB\n")
+        with self.assertRaises(ValueError):
+            client.validate_control_arg("NEB\nPRL")
+        self.assertEqual(client.validate_control_arg("NEB"), "NEB")
+
+    def test_stale_client_cannot_control_after_disable(self):
+        client.save_settings({"api_token": "test-token-1234",
+                              "allow_control": True})
+        opener = DispatchOpener({"data": [FARM]}, {"data": []})
+        snapshot = client.load_settings()
+        self.assertTrue(snapshot.get("allow_control"))
+        c = client.HiveClient(settings=snapshot, opener=opener)
+        client.save_settings({"allow_control": False})
+        with self.assertRaises(client.HiveError) as ctx:
+            c.control(1, 11, "pause")
+        self.assertIn("control is disabled", str(ctx.exception))
+        self.assertEqual(opener.requests, [])
+        # command() is gated the same way at the exec boundary.
+        with self.assertRaises(client.HiveError):
+            c.command(1, 11, "exec", {"cmd": "hs --pause"})
+        self.assertEqual(opener.requests, [])
 
 
 class RedactionTests(BaseCase):
