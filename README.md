@@ -97,6 +97,17 @@ python3 -m unittest discover -s tests
 
 Tests use fake transports — no network, no real token, no real rigs.
 
+## For agents
+
+Agents working with this plugin should read [AGENTS.md](AGENTS.md) first:
+the read-first order for the tools, what the shaped rig state means, and
+the never-dos. The full operation guide is the Hermes `hiveswitch` skill
+(install it into `~/.hermes/skills/hiveswitch/`).
+
+Reusable, sanitized versions of the skill and the agent instructions —
+with placeholders instead of any installation-specific values — live in
+[templates/](templates/) if you want to adapt them for your own fleet.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
