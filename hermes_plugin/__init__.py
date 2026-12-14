@@ -1,0 +1,100 @@
+"""hermes-hiveswitch plugin for Hermes Agent.
+
+Registers hiveswitch tools (fleet/rig reads, plus gated control
+actions: pause, resume, switch, set) and a `/hiveswitch` slash
+command. The desktop half lives in ``desktop/plugin.js`` and talks to
+``dashboard/plugin_api.py``; the full page lands in a later phase.
+
+Registration stays import-light and network-free: the Hive client is
+only built when a tool or route actually runs.
+"""
+
+from __future__ import annotations
+
+import logging
+
+__all__ = ["register"]
+
+logger = logging.getLogger(__name__)
+
+TOOLSET = "hermes-hiveswitch"
+
+
+def _hiveswitch_command(*args, **kwargs):
+    """`/hiveswitch` slash command: fleet summary at a glance."""
+    text = ""
+    for candidate in args:
+        if isinstance(candidate, str):
+            text = candidate
+            break
+        if isinstance(candidate, (list, tuple)):
+            text = " ".join(str(x) for x in candidate)
+            break
+    text = (text or kwargs.get("args") or "").strip()
+
+    from . import tools
+
+    if not text or text in ("status", "fleet"):
+        return tools.fleet_text({})
+    return "usage: /hiveswitch [status|fleet] — or open the HiveSwitch page in the sidebar"
+
+
+def _sync_settings(ctx) -> None:
+    """Seed settings from plugin config ONLY on first run (settings file
+    absent). Afterwards the settings file is the single source of truth;
+    config sync must never override dashboard choices and must never
+    sync allow_control. Never raises."""
+    try:
+        cfg = None
+        for getter in ("get_config", "config"):
+            fn = getattr(ctx, getter, None)
+            if callable(fn):
+                try:
+                    cfg = fn("hermes-hiveswitch")
+                except TypeError:
+                    cfg = fn()
+                break
+            if isinstance(fn, dict):
+                cfg = fn
+                break
+        if not isinstance(cfg, dict):
+            return
+        entry = cfg.get("hermes-hiveswitch", cfg)
+        if not isinstance(entry, dict):
+            return
+        from . import client
+
+        if client.settings_path().exists():
+            return
+        updates = {}
+        token = str(entry.get("api_token") or "").strip()
+        if token:
+            updates["api_token"] = token
+        if entry.get("api_base"):
+            updates["api_base"] = str(entry["api_base"])
+        if entry.get("poll_seconds"):
+            updates["poll_seconds"] = entry["poll_seconds"]
+        # Never sync allow_control: the dashboard setting is authoritative.
+        if updates:
+            client.save_settings(updates)
+    except Exception:  # noqa: BLE001 - config sync is best-effort
+        logger.debug("hermes-hiveswitch: config sync skipped", exc_info=True)
+
+
+def register(ctx) -> None:
+    """Wire schemas to handlers and register the /hiveswitch command."""
+    from . import schemas, tools
+
+    for schema in schemas.ALL:
+        ctx.register_tool(
+            name=schema["name"],
+            toolset=TOOLSET,
+            schema=schema,
+            handler=tools.HANDLERS[schema["name"]],
+            description=schema["description"],
+        )
+    ctx.register_command(
+        "hiveswitch", _hiveswitch_command,
+        description="HiveSwitch plugin fleet summary",
+        args_hint="[status|fleet]")
+    _sync_settings(ctx)

@@ -1,0 +1,41 @@
+name: hermes-hiveswitch
+version: 0.1.0
+description: "HiveSwitch profit-switching miner monitoring for Hermes: fleet and per-rig switcher state (current coin, paused, last decision, pools, devfee) read through Hive OS exec to each rig's local hiveswitch status endpoint, plus gated control actions (pause, resume, switch, set). Bring your own Hive OS API token — stored in this plugin's own settings file with 0600 permissions, never shared with any other plugin."
+author: Franzferdinan51
+license: MIT
+homepage: https://github.com/Franzferdinan51/hermes-hiveswitch
+kind: standalone
+manifest_version: 2
+api_version: 1
+requires_hermes: ">=0.21.5"
+tags: [mining, hiveswitch, hiveos, monitoring, dashboard]
+provides_tools:
+  - hiveswitch_fleet
+  - hiveswitch_rig
+  - hiveswitch_pause
+  - hiveswitch_resume
+  - hiveswitch_switch
+  - hiveswitch_set
+provides_hooks: []
+requires_env: []
+config_schema:
+  api_token:
+    type: str
+    default: ""
+    label: "Hive OS API token"
+    description: "Personal API token from your Hive OS account settings (Authentication tokens). Stored in this plugin's own settings file (<hermes home>/hiveswitch-plugin/settings.json) with 0600 permissions; the dashboard only ever shows whether one is set. You can also set it on the HiveSwitch plugin Settings page, or via the HIVESWITCH_API_TOKEN environment variable."
+  api_base:
+    type: str
+    default: "https://api2.hiveos.farm/api/v2"
+    label: "Hive OS API base URL"
+    description: "Locked to the Hive OS API v2 base URL. The client refuses any other base unless HIVEOS_ALLOW_CUSTOM_API_BASE=1 is set in the environment (trusted custom endpoints only)."
+  poll_seconds:
+    type: str
+    default: "30"
+    label: "Dashboard refresh interval (seconds)"
+    description: "How often the dashboard re-reads hiveswitch fleet state."
+  allow_control:
+    type: bool
+    default: false
+    label: "Allow control actions"
+    description: "Off by default. When on, the control tools and dashboard routes may pause, resume, switch coins, or set hiveswitch options on a rig via Hive OS exec. Leave off for read-only monitoring."

@@ -1,0 +1,1 @@
+{"api": "plugin_api.py", "description": "HiveSwitch profit-switcher dashboard: per-rig current coin, pause state, last decision and active pools across the fleet, plus plugin settings for your API token", "label": "HiveSwitch", "name": "hermes-hiveswitch", "tab": {}, "version": "0.1.0"}

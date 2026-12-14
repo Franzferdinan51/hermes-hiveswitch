@@ -1,0 +1,22 @@
+# Changelog
+
+## 0.1.0 — 2026-12-14
+
+First release (phase 1: plugin package + tests; the desktop page lands
+in phase 2).
+
+- Hive OS client (stdlib only) with its own settings store
+  (`<hermes home>/hiveswitch-plugin/settings.json`, mode 0600, atomic
+  writes), curated token-redacted errors, and a locked API base
+  (`HIVEOS_ALLOW_CUSTOM_API_BASE=1` opt-in for trusted custom endpoints).
+- hiveswitch rig detection from miner / custom-miner / flight-sheet
+  fields, switcher status and profit fetching via Hive exec to the
+  rig-local `127.0.0.1:40210` endpoints, and fleet shaping/summary.
+- Agent tools: `hiveswitch_fleet`, `hiveswitch_rig`, and the
+  allow-control-gated control tools `hiveswitch_pause`,
+  `hiveswitch_resume`, `hiveswitch_switch`, `hiveswitch_set`
+  (arguments validated against `^[A-Za-z0-9._=-]+$` before any exec).
+- `/hiveswitch` slash command (`status|fleet`).
+- Dashboard backend routes (`GET /fleet` with a TTL cache,
+  `GET /rig/{farm}/{worker}`, `GET|POST /settings`,
+  `POST /control/{action}`); desktop page is a placeholder for now.
