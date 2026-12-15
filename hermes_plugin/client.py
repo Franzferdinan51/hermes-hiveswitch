@@ -55,7 +55,17 @@ _SAFE_ARG_RE = re.compile(r"[A-Za-z0-9._=-]+")
 _lock = threading.RLock()
 _settings_cache: Optional[dict] = None
 _settings_cache_path: Optional[Path] = None
+_settings_cache_sig: Optional[tuple] = None
 _settings_generation = 0
+
+
+def _settings_sig(path: Path, env_token: str) -> tuple:
+    try:
+        st = path.stat()
+        mtime, size = st.st_mtime_ns, st.st_size
+    except OSError:
+        mtime, size = None, None
+    return (str(path), mtime, size, env_token)
 
 
 def get_settings_generation() -> int:
@@ -158,10 +168,15 @@ def default_settings() -> dict:
 def _load_settings_unlocked() -> dict:
     """Cache/file load assuming _lock is held. The whole read and the
     cache publish happen under the lock, so a concurrent save cannot be
-    overwritten in the cache by an older read."""
-    global _settings_cache, _settings_cache_path
+    overwritten in the cache by an older read. The cache is validated
+    against the settings file's mtime/size and the env token value, so an
+    externally edited file is picked up."""
+    global _settings_cache, _settings_cache_path, _settings_cache_sig
     path = settings_path()
-    if _settings_cache is not None and _settings_cache_path == path:
+    env_token = os.environ.get("HIVESWITCH_API_TOKEN", "").strip()
+    sig = _settings_sig(path, env_token)
+    if (_settings_cache is not None and _settings_cache_path == path
+            and _settings_cache_sig == sig):
         return dict(_settings_cache)
     data = default_settings()
     try:
@@ -172,11 +187,11 @@ def _load_settings_unlocked() -> dict:
                     data[key] = raw[key]
     except Exception:
         pass
-    env_token = os.environ.get("HIVESWITCH_API_TOKEN", "").strip()
     if env_token:
         data["api_token"] = env_token
     _settings_cache = dict(data)
     _settings_cache_path = path
+    _settings_cache_sig = sig
     return dict(data)
 
 
@@ -190,7 +205,7 @@ def save_settings(values: dict) -> dict:
     the literal string "__clear__" removes it. The full read/merge/write/
     cache-publish sequence runs under _lock, so concurrent saves cannot
     merge from the same stale snapshot and lose one caller's changes."""
-    global _settings_cache, _settings_cache_path, _settings_generation
+    global _settings_cache, _settings_cache_path, _settings_cache_sig, _settings_generation
     with _lock:
         current = _load_settings_unlocked()
         for key in ("api_base", "poll_seconds", "allow_control"):
@@ -231,6 +246,8 @@ def save_settings(values: dict) -> dict:
             raise
         _settings_cache = dict(current)
         _settings_cache_path = path
+        env_token = os.environ.get("HIVESWITCH_API_TOKEN", "").strip()
+        _settings_cache_sig = _settings_sig(path, env_token)
         _settings_generation += 1
         return current
 
@@ -241,7 +258,7 @@ def public_settings(settings: Optional[dict] = None) -> dict:
     token = str(s.get("api_token") or "")
     return {
         "api_token_set": bool(token),
-        "api_base": s.get("api_base") or DEFAULT_API_BASE,
+        "api_base": effective_api_base(s),
         "poll_seconds": s.get("poll_seconds", 30),
         "allow_control": bool(s.get("allow_control")),
     }

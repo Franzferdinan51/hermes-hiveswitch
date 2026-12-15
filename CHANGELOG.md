@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.2 — 2026-12-14
+
+- Settings cache validates the settings file's mtime/size and the
+  `HIVESWITCH_API_TOKEN` env value, so an externally edited file or env
+  change is picked up instead of serving stale settings.
+- `public_settings` reports the effective API base actually used (locked
+  to the default unless the custom-base env opt-in is set) rather than a
+  stored custom value that is being ignored.
+
 ## 0.2.1 — 2026-12-14
 
 - The dashboard rig route now falls back to the path farm id when a
