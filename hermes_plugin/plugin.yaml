@@ -1,5 +1,5 @@
 name: hermes-hiveswitch
-version: 0.1.0
+version: 0.2.0
 description: "HiveSwitch profit-switching miner monitoring for Hermes: fleet and per-rig switcher state (current coin, paused, last decision, pools, devfee) read through Hive OS exec to each rig's local hiveswitch status endpoint, plus gated control actions (pause, resume, switch, set). Bring your own Hive OS API token — stored in this plugin's own settings file with 0600 permissions, never shared with any other plugin."
 author: Franzferdinan51
 license: MIT

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 — 2026-12-14
+
+- Fleet/rig shaping fall back to the farm id when a worker payload
+  carries an explicit null `farm_id` (previously execs were sent to
+  `/farms/None/...` and failed).
+- Docs: README, package docstring and dashboard API docstring updated to
+  reflect the shipped sidebar page (fleet cards, settings, gated
+  two-step controls); CHANGELOG backfilled for the desktop page.
+- Removed unused `typing.Any` import in the dashboard API.
+
 ## 0.1.0 — 2026-12-14
 
 First release (phase 1: plugin package + tests; the desktop page lands

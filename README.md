@@ -2,8 +2,8 @@
 
 A [Hermes Agent](https://github.com/NousResearch/hermes-agent) plugin for
 the [hiveswitch](https://github.com/Franzferdinan51/hiveswitch)
-profit-switching miner: agent tools and (in a later phase) a sidebar
-dashboard that show what each of your rigs' switcher is doing — current
+profit-switching miner: agent tools and a sidebar dashboard that show
+what each of your rigs' switcher is doing — current
 coin, paused state, last decision, active pool, devfee — read through
 Hive OS, using **your own** Hive OS API token.
 
@@ -29,9 +29,10 @@ plugin's settings or token.
     `hs --pause` / `hs --resume` / `hs --switch COIN` / `hs --set k=v`
     via Hive OS exec.
 - **`/hiveswitch` slash command** — `status` / `fleet` at a glance.
-- **Dashboard backend routes** (`dashboard/plugin_api.py`) are in place;
-  the desktop page itself lands in phase 2 (`desktop/plugin.js` is a
-  placeholder).
+- **HiveSwitch sidebar page** (`desktop/plugin.js` +
+  `dashboard/plugin_api.py`) — fleet cards with per-rig current coin,
+  pause state, last decision and active pools, a settings tab for your
+  API token, and two-step gated controls (pause, resume, switch, set).
 
 Detection: a worker counts as a hiveswitch rig when its miner name,
 custom miner name, or flight-sheet label contains "hiveswitch"
@@ -68,9 +69,9 @@ custom miner name, or flight-sheet label contains "hiveswitch"
 2. Restart Hermes (or reload plugins).
 
 3. Add a personal API token (Hive OS account → Settings →
-   Authentication tokens) — in the plugin's settings once the phase-2
-   page lands, via the plugin config, or by setting
-   `HIVESWITCH_API_TOKEN` in the environment.
+   Authentication tokens) — on the HiveSwitch page's Settings tab, via
+   the plugin config, or by setting `HIVESWITCH_API_TOKEN` in the
+   environment.
 
 Requirements: Hermes ≥ 0.21.5, Python 3.10+. The plugin itself uses
 only the standard library for API calls (the dashboard backend imports

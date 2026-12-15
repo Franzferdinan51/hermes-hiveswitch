@@ -86,7 +86,8 @@ def rig(args) -> str:
         if not isinstance(data, dict):
             raise _client_mod.HiveError("unexpected API response shape: expected a worker object")
         w = dict(data)
-        w.setdefault("farm_id", farm_id)
+        if w.get("farm_id") is None:
+            w["farm_id"] = farm_id
         status = None
         profit = None
         if _client_mod.is_hiveswitch_worker(w):

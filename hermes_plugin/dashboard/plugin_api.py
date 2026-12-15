@@ -4,10 +4,6 @@ at ``/api/plugins/hermes-hiveswitch/``.
 The desktop plugin.js calls these via ctx.rest. Everything is a thin
 wrapper over the plugin's HiveClient; the fleet route carries a short
 TTL cache so the dashboard's polling stays gentle on the API.
-
-NOTE (phase 1): no desktop page ships yet — ``desktop/plugin.js`` is a
-placeholder. These routes are the backend contract the phase-2 page
-will consume.
 """
 
 # No ``from __future__ import annotations``: pydantic models must resolve
@@ -15,7 +11,7 @@ will consume.
 import threading
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel

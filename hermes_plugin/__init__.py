@@ -3,7 +3,8 @@
 Registers hiveswitch tools (fleet/rig reads, plus gated control
 actions: pause, resume, switch, set) and a `/hiveswitch` slash
 command. The desktop half lives in ``desktop/plugin.js`` and talks to
-``dashboard/plugin_api.py``; the full page lands in a later phase.
+``dashboard/plugin_api.py`` for the fleet cards, settings and gated
+controls.
 
 Registration stays import-light and network-free: the Hive client is
 only built when a tool or route actually runs.

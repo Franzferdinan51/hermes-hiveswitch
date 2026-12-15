@@ -419,10 +419,11 @@ class HiveClient:
             if not is_hiveswitch_worker(worker):
                 continue
             w = dict(worker)
-            w.setdefault("farm_id", farm.get("id"))
+            if w.get("farm_id") is None:
+                w["farm_id"] = farm.get("id")
             if not w.get("farm_name") and farm.get("name"):
                 w["farm_name"] = farm.get("name")
-            farm_id = w.get("farm_id", farm.get("id"))
+            farm_id = w.get("farm_id") or farm.get("id")
             worker_id = w.get("id")
             status = None
             if worker_id is not None:
