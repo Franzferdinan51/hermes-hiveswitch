@@ -30,9 +30,13 @@ plugin's settings or token.
     via Hive OS exec.
 - **`/hiveswitch` slash command** — `status` / `fleet` at a glance.
 - **HiveSwitch sidebar page** (`desktop/plugin.js` +
-  `dashboard/plugin_api.py`) — fleet cards with per-rig current coin,
-  pause state, last decision and active pools, a settings tab for your
-  API token, and two-step gated controls (pause, resume, switch, set).
+  `dashboard/plugin_api.py`) — a redesigned fleet dashboard with:
+  - gradient header, live connection pill, tab counts and last-updated age
+  - KPI cards (switcher rigs, reachable, paused, switches pending, coins mining now), a fleet-health bar and "mining now" coin chips
+  - searchable rig cards with status filters (reachable/paused/unreachable/online), sorting (status/name/coin/farm), status accent borders, version/devfee badges, active pool + failover count and decision time
+  - a per-rig Details panel loaded on demand showing profit ranking, overrides, banned coins, coins tracked, failover pools and last decision time
+  - two-step gated controls (pause/resume, switch coin, set key=value) in a dedicated controls deck when allow_control is on
+  - a Settings tab with token show/hide/replace/clear, locked or custom API base, refresh interval, auto-refresh toggle, allow_control gate and save feedback
 
 Detection: a worker counts as a hiveswitch rig when its miner name,
 custom miner name, or flight-sheet label contains "hiveswitch"

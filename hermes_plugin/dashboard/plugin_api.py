@@ -131,7 +131,9 @@ def status() -> dict:
         "configured": s["api_token_set"],
         "api_base": s["api_base"],
         "poll_seconds": s["poll_seconds"],
+        "auto_refresh": s.get("auto_refresh", True),
         "allow_control": s["allow_control"],
+        "custom_api_base_allowed": s.get("custom_api_base_allowed", False),
     }
 
 
@@ -165,6 +167,7 @@ class SettingsBody(BaseModel):
     api_token: Optional[str] = None
     api_base: Optional[str] = None
     poll_seconds: Optional[int] = None
+    auto_refresh: Optional[bool] = None
     allow_control: Optional[bool] = None
 
 

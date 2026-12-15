@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.3.0 — 2026-12-14
+
+- Redesigned the HiveSwitch sidebar page: gradient header with connection
+  status, tab counts and last-updated age; KPI cards (switcher rigs,
+  reachable, paused, switches pending, coins mining now); fleet-health
+  bar and "mining now" coin chips; loading skeletons and empty states.
+- New rig tools: search/filter (all/reachable/paused/unreachable/online),
+  sort by status/name/coin/farm, and a per-rig Details panel that reads
+  `/rig/{farm}/{worker}` on demand for profit ranking, overrides, banned
+  coins, coins tracked, failover pools and last decision time.
+- Rig cards now show status accent borders, online/offline state, version
+  and devfee badges, active pool + failover count, decision time, and a
+  two-step-confirm controls deck when allow_control is on.
+- Settings: new persisted `auto_refresh` toggle (default on), editable
+  API base when `HIVEOS_ALLOW_CUSTOM_API_BASE=1` (read-only locked
+  otherwise), Clear token action with confirmation, refresh interval
+  bounds, and clearer save feedback.
+- Dashboard `/status` and `public_settings()` expose `auto_refresh` and
+  `custom_api_base_allowed`; settings route accepts `auto_refresh`.
+- Sidebar nav icon changed to `zap`.
+
 ## 0.2.2 — 2026-12-14
 
 - Settings cache validates the settings file's mtime/size and the

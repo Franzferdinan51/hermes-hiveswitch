@@ -16,6 +16,7 @@ or token.
       "api_token": "...",          // or set HIVESWITCH_API_TOKEN instead
       "api_base": "https://api2.hiveos.farm/api/v2",
       "poll_seconds": 30,
+      "auto_refresh": true,        // dashboard background polling
       "allow_control": false       // gates pause/resume/switch/set
     }
 
@@ -161,6 +162,7 @@ def default_settings() -> dict:
         "api_token": "",
         "api_base": DEFAULT_API_BASE,
         "poll_seconds": 30,
+        "auto_refresh": True,
         "allow_control": False,
     }
 
@@ -208,7 +210,7 @@ def save_settings(values: dict) -> dict:
     global _settings_cache, _settings_cache_path, _settings_cache_sig, _settings_generation
     with _lock:
         current = _load_settings_unlocked()
-        for key in ("api_base", "poll_seconds", "allow_control"):
+        for key in ("api_base", "poll_seconds", "auto_refresh", "allow_control"):
             if key in values and values[key] is not None:
                 current[key] = values[key]
         if "api_token" in values and values["api_token"] is not None:
@@ -222,6 +224,7 @@ def save_settings(values: dict) -> dict:
             current["poll_seconds"] = max(5, min(600, int(current.get("poll_seconds") or 30)))
         except Exception:
             current["poll_seconds"] = 30
+        current["auto_refresh"] = bool(current.get("auto_refresh", True))
         current["allow_control"] = bool(current.get("allow_control"))
         path = settings_path()
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -260,7 +263,9 @@ def public_settings(settings: Optional[dict] = None) -> dict:
         "api_token_set": bool(token),
         "api_base": effective_api_base(s),
         "poll_seconds": s.get("poll_seconds", 30),
+        "auto_refresh": bool(s.get("auto_refresh", True)),
         "allow_control": bool(s.get("allow_control")),
+        "custom_api_base_allowed": os.environ.get("HIVEOS_ALLOW_CUSTOM_API_BASE") == "1",
     }
 
 
