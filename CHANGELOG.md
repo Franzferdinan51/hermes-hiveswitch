@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 — 2026-12-14
+
+- The dashboard rig route now falls back to the path farm id when a
+  worker payload carries an explicit null `farm_id` (previously the rig
+  card sent `farm_id: null` to `/control/{action}` and got a 400).
+
 ## 0.2.0 — 2026-12-14
 
 - Fleet/rig shaping fall back to the farm id when a worker payload
